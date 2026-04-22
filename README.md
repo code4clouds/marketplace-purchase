@@ -1,25 +1,29 @@
-# GitHub Marketplace Purchase Flow
+# Microsoft Commercial Marketplace — SaaS Subscription Lifecycle
 
-Interactive diagram of the end-to-end GitHub Marketplace purchase, provisioning, and lifecycle management flow.
+Interactive diagrams of the end-to-end SaaS subscription lifecycle in the Microsoft Commercial Marketplace, based on the [official documentation](https://learn.microsoft.com/en-us/partner-center/marketplace-offers/pc-saas-fulfillment-life-cycle).
 
 ## 🌐 Live Page
 
-**[View the diagram →](https://code4clouds.github.io/marketplace-purchase/)**
+**[View the diagrams →](https://code4clouds.github.io/marketplace-purchase/)**
 
 ## 📁 Files
 
 | File | Description |
 |------|-------------|
-| `index.html` | Static page with rendered Mermaid diagram (GitHub Pages) |
-| `mermaid.md` | Mermaid source diagram in Markdown (renders natively on GitHub) |
+| `index.html` | Static page with rendered Mermaid diagrams (GitHub Pages) |
+| `mermaid.md` | Mermaid source diagrams in Markdown (renders natively on GitHub) |
 
-## 📦 Flow Phases
+## 📦 Subscription States
 
-1. **Discovery & Browsing** — Marketplace homepage, search, categories
-2. **Plan/Product Selection** — Free, flat-rate, or per-unit plans
-3. **Authentication** — Sign-in required; org purchases need owner/billing-manager role
-4. **Billing & Payment** — GitHub as merchant of record
-5. **Confirmation & Webhooks** — `marketplace_purchase` webhook fires
-6. **Installation** — GitHub App repo install or OAuth handshake
-7. **Provisioning** — Backend verifies purchase and feature-gates
-8. **Ongoing Management** — Upgrades, downgrades, cancellations, trial conversion
+1. **PendingFulfillmentStart** — Purchased but not activated; 30-day window to call Activate API
+2. **Subscribed (Active)** — Fully provisioned; customer is being billed
+3. **Suspended** — Payment failed; 30-day grace period before auto-cancel
+4. **Reinstated** — Payment received during suspension; restores to Active
+5. **Unsubscribed** — Canceled (explicit or grace period expiry); terminal state
+
+## 📐 Diagrams Included
+
+- **State Machine** — Subscription states and transitions
+- **Purchase & Activation** — Token resolution, SSO, and Activate API sequence
+- **Update Flows** — Plan/quantity changes from Marketplace and Publisher sides
+- **Suspension & Cancellation** — Grace period, reinstatement, and cleanup

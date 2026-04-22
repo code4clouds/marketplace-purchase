@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>GitHub Marketplace Purchase Flow</title>
+    <title>Microsoft Commercial Marketplace — SaaS Purchase Flow</title>
     <style>
         :root {
             --bg-primary: #0d1117;
@@ -172,59 +172,108 @@
 </head>
 <body>
     <header>
-        <h1>🛒 GitHub <span>Marketplace</span> Purchase Flow</h1>
-        <p>End-to-end diagram of the purchase, provisioning, and lifecycle management flow</p>
+        <h1>🛒 Microsoft Commercial <span>Marketplace</span> — SaaS Lifecycle</h1>
+        <p>End-to-end SaaS subscription lifecycle: purchase, activation, updates, suspension, and cancellation</p>
     </header>
 
     <main>
         <div class="diagram-container">
-            <h2>Purchase Flow Diagram</h2>
+            <h2>Subscription State Machine</h2>
             <div class="mermaid">
-flowchart TD
-    A["🔍 Discovery & Browsing"] --> B["📋 Plan / Product Selection"]
-    B --> C{"🔐 Authenticated?"}
-    C -- No --> D["Sign In / Sign Up"]
-    D --> C
-    C -- Yes --> E{"Org Purchase?"}
-    E -- Yes --> F{"Owner or\nBilling Manager?"}
-    F -- No --> G["❌ Insufficient Permissions"]
-    F -- Yes --> H["💳 Billing & Payment"]
-    E -- No --> H
-    H --> I{"Payment Method\non File?"}
-    I -- No --> J["Add Payment Method"]
-    J --> K["Review Order"]
-    I -- Yes --> K
-    K --> L["✅ Confirm Purchase"]
-    L --> M["GitHub Fires\nmarketplace_purchase Webhook"]
-    M --> N{"App Type?"}
-    N -- "GitHub App" --> O["Install on Selected Repos\n(installation webhook)"]
-    N -- "OAuth App" --> P["OAuth Authorization\n(code → token exchange)"]
-    O --> Q["Redirect to Setup URL"]
-    P --> Q
-    Q --> R["🔧 App Backend Provisioning"]
-    R --> S["Verify Purchase via API\nGET /user/marketplace_purchases"]
-    S --> T["Create Customer Record\n& Feature-Gate"]
-    T --> U["🎉 Purchase Complete"]
+stateDiagram-v2
+    [*] --> PendingFulfillmentStart: Customer purchases\nSaaS offer
 
-    U --> V{"Ongoing Management"}
-    V --> W["Upgrade Plan"]
-    V --> X["Downgrade Plan"]
-    V --> Y["Cancel Subscription"]
-    V --> Z["Trial → Paid Conversion"]
+    PendingFulfillmentStart --> Subscribed: Publisher calls\nActivate Subscription API
+    PendingFulfillmentStart --> Unsubscribed: 30 days elapsed\nwithout activation (voided)
 
-    W --> W1["Immediate Change\n(Prorated)"]
-    W1 --> M
-    X --> X1["Deferred to End\nof Billing Cycle"]
-    X1 --> X2["pending_change\nWebhook"]
-    Y --> Y1["cancelled Webhook"]
-    Y1 --> Y2["App Cleans Up\nCustomer Data"]
-    Z --> Z1["purchased Webhook\n(Trial Expiry)"]
+    Subscribed --> Subscribed: Plan Change or\nQuantity Update
+    Subscribed --> Suspended: Payment failed
+    Subscribed --> Unsubscribed: Customer / CSP\ncancels subscription
+    Subscribed --> Subscribed: Auto-renewal\n(if enabled)
 
-    style A fill:#238636,color:#fff,stroke:#2ea043
-    style L fill:#1f6feb,color:#fff,stroke:#388bfd
-    style U fill:#9e6a03,color:#fff,stroke:#d29922
-    style G fill:#da3633,color:#fff,stroke:#f85149
-    style M fill:#8957e5,color:#fff,stroke:#bc8cff
+    Suspended --> Subscribed: Payment received\n(Reinstated)
+    Suspended --> Unsubscribed: 30-day grace\nperiod expires
+
+    Unsubscribed --> [*]
+            </div>
+        </div>
+
+        <div class="diagram-container">
+            <h2>Purchase &amp; Activation Flow</h2>
+            <div class="mermaid">
+sequenceDiagram
+    actor Customer
+    participant Marketplace as Microsoft Marketplace
+    participant Landing as Publisher Landing Page
+    participant Publisher as Publisher Backend
+    participant API as Fulfillment API
+
+    Customer->>Marketplace: Purchase SaaS offer
+    Marketplace-->>Customer: Show "Configure account now" button
+    Customer->>Landing: Click configure (token in URL)
+    Landing->>API: POST Resolve API (x-ms-marketplace-token)
+    API-->>Landing: Purchase details (subscription ID, plan, offer)
+    Landing->>Customer: Microsoft Entra SSO sign-in
+    Customer->>Landing: Complete SaaS configuration
+    Landing->>Publisher: Provision SaaS account
+    Publisher->>API: POST Activate Subscription API
+    API-->>Marketplace: Billing cycle starts
+    Marketplace-->>Customer: Subscription is Active (Subscribed)
+            </div>
+        </div>
+
+        <div class="diagram-container">
+            <h2>Update Flows</h2>
+            <div class="mermaid">
+sequenceDiagram
+    participant Customer
+    participant Marketplace as Microsoft Marketplace
+    participant Webhook as Publisher Webhook
+    participant Publisher as Publisher Backend
+    participant API as Operations API
+
+    rect rgb(40, 50, 70)
+        Note over Customer, API: Update initiated from Marketplace
+        Customer->>Marketplace: Change plan or quantity
+        Marketplace->>Webhook: POST webhook (action: ChangePlan / ChangeQuantity)
+        Webhook->>Publisher: Process changes
+        Publisher->>API: PATCH Update Status of Operation (Success/Failure)
+        Note right of API: Must respond within 10s
+    end
+
+    rect rgb(50, 40, 70)
+        Note over Customer, API: Update initiated from Publisher
+        Publisher->>API: POST Change Plan / Change Quantity API
+        API->>Marketplace: Apply change
+        Marketplace->>Webhook: POST webhook (confirm change)
+        Webhook->>Publisher: Apply change on publisher side
+        Publisher->>API: PATCH Update Status of Operation (Success)
+    end
+            </div>
+        </div>
+
+        <div class="diagram-container">
+            <h2>Suspension &amp; Cancellation</h2>
+            <div class="mermaid">
+sequenceDiagram
+    participant Marketplace as Microsoft Marketplace
+    participant Webhook as Publisher Webhook
+    participant Publisher as Publisher Backend
+
+    rect rgb(70, 50, 40)
+        Note over Marketplace, Publisher: Suspension (payment failure)
+        Marketplace->>Webhook: POST webhook (action: Suspended)
+        Publisher->>Publisher: Limit/block customer access
+        Note over Marketplace: 30-day grace period begins
+    end
+
+    alt Payment received within 30 days
+        Marketplace->>Webhook: POST webhook (action: Reinstated)
+        Publisher->>Publisher: Restore full access
+    else Grace period expires
+        Marketplace->>Webhook: POST webhook (action: Unsubscribe)
+        Publisher->>Publisher: Retain data ≥ 7 days, then clean up
+    end
             </div>
         </div>
 
@@ -236,11 +285,12 @@ flowchart TD
                         <tr><th>Action</th><th>Trigger</th></tr>
                     </thead>
                     <tbody>
-                        <tr><td><code>purchased</code></td><td>New purchase or trial-to-paid conversion</td></tr>
-                        <tr><td><code>changed</code></td><td>Plan upgrade or downgrade (immediate)</td></tr>
-                        <tr><td><code>pending_change</code></td><td>Downgrade scheduled for end of billing cycle</td></tr>
-                        <tr><td><code>pending_change_cancelled</code></td><td>Pending downgrade was reversed</td></tr>
-                        <tr><td><code>cancelled</code></td><td>Subscription cancellation</td></tr>
+                        <tr><td><code>ChangePlan</code></td><td>Customer changed subscription plan</td></tr>
+                        <tr><td><code>ChangeQuantity</code></td><td>Customer changed license quantity</td></tr>
+                        <tr><td><code>Suspended</code></td><td>Payment failed</td></tr>
+                        <tr><td><code>Reinstated</code></td><td>Payment received after suspension</td></tr>
+                        <tr><td><code>Unsubscribe</code></td><td>Cancellation or grace period expiry</td></tr>
+                        <tr><td><code>Renew</code></td><td>Auto-renewal at end of billing term (inform-only)</td></tr>
                     </tbody>
                 </table>
             </div>
@@ -248,29 +298,29 @@ flowchart TD
             <div class="card">
                 <h3>⚡ Key Implementation Notes</h3>
                 <ul class="notes-list">
-                    <li><strong>Never trust webhooks alone</strong> — always verify via <code>GET /user/marketplace_purchases</code></li>
-                    <li><strong>Handle all 5 webhook actions</strong> — incomplete handlers cause billing/feature drift</li>
-                    <li><strong>Run periodic reconciliation</strong> — a daily cron catches missed webhooks</li>
-                    <li><strong>GitHub handles billing math</strong> — prorating, trial expiry, and payment collection are automatic</li>
+                    <li><strong>Landing page must be available 24/7</strong> — Microsoft redirects customers for activation and management</li>
+                    <li><strong>Resolve API</strong> exchanges the marketplace token for purchase details (subscription ID, plan, offer)</li>
+                    <li><strong>10-second webhook response window</strong> — PATCH operation status within 10s or the change auto-succeeds</li>
+                    <li><strong>30-day activation window</strong> — unactivated purchases are voided to <code>Unsubscribed</code></li>
+                    <li><strong>30-day suspension grace period</strong> — retain data and allow recovery; auto-cancels if payment not received</li>
+                    <li><strong>Retain customer data ≥ 7 days</strong> after cancellation for recovery on request</li>
+                    <li><strong>Microsoft Entra SSO required</strong> on landing page (multitenant, work/school + personal accounts)</li>
                 </ul>
             </div>
         </div>
 
         <div class="card">
-            <h3>📦 Flow Phases</h3>
+            <h3>📦 Subscription States</h3>
             <table>
                 <thead>
-                    <tr><th>#</th><th>Phase</th><th>Description</th></tr>
+                    <tr><th>State</th><th>API Value</th><th>Description</th></tr>
                 </thead>
                 <tbody>
-                    <tr><td><span class="badge">1</span></td><td>Discovery</td><td>Users browse Marketplace via homepage, search, categories, or in-product recommendations</td></tr>
-                    <tr><td><span class="badge">2</span></td><td>Selection</td><td>Choose a plan (free / flat-rate / per-unit), billing cycle, account scope, and quantity</td></tr>
-                    <tr><td><span class="badge">3</span></td><td>Authentication</td><td>Must be signed in; org purchases require owner or billing manager role</td></tr>
-                    <tr><td><span class="badge">4</span></td><td>Billing</td><td>GitHub is merchant of record; existing payment methods charged immediately</td></tr>
-                    <tr><td><span class="badge">5</span></td><td>Confirmation</td><td>Order completes and <code>marketplace_purchase</code> webhook fires</td></tr>
-                    <tr><td><span class="badge">6</span></td><td>Installation</td><td>GitHub Apps install on repos; OAuth Apps do code → token exchange</td></tr>
-                    <tr><td><span class="badge">7</span></td><td>Provisioning</td><td>App verifies purchase via API, creates customer record, feature-gates access</td></tr>
-                    <tr><td><span class="badge">8</span></td><td>Management</td><td>Upgrades (prorated), downgrades (deferred), cancellations, trial conversions</td></tr>
+                    <tr><td><span class="badge">1</span></td><td><code>PendingFulfillmentStart</code></td><td>Purchased but not activated; publisher has 30 days to call Activate API</td></tr>
+                    <tr><td><span class="badge">2</span></td><td><code>Subscribed</code></td><td>Active and billing; customer can manage plan, quantity, and renewal</td></tr>
+                    <tr><td><span class="badge">3</span></td><td><code>Suspended</code></td><td>Payment failed; 30-day grace period before auto-cancellation</td></tr>
+                    <tr><td><span class="badge">4</span></td><td><code>Reinstated</code></td><td>Payment received during suspension; restores to Active</td></tr>
+                    <tr><td><span class="badge">5</span></td><td><code>Unsubscribed</code></td><td>Canceled (explicit or grace period expiry); terminal state</td></tr>
                 </tbody>
             </table>
         </div>
@@ -279,7 +329,7 @@ flowchart TD
     <footer>
         Built with <a href="https://mermaid.js.org/" target="_blank">Mermaid.js</a> •
         <a href="https://github.com/code4clouds/marketplace-purchase" target="_blank">View Source</a> •
-        <a href="https://docs.github.com/en/apps/github-marketplace" target="_blank">GitHub Marketplace Docs</a>
+        <a href="https://learn.microsoft.com/en-us/partner-center/marketplace-offers/pc-saas-fulfillment-life-cycle" target="_blank">Microsoft SaaS Fulfillment Lifecycle Docs</a>
     </footer>
 
     <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
