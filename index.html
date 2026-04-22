@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GitHub Marketplace Purchase Flow</title>
+    <style>
+        :root {
+            --bg-primary: #0d1117;
+            --bg-secondary: #161b22;
+            --bg-tertiary: #21262d;
+            --text-primary: #e6edf3;
+            --text-secondary: #8b949e;
+            --accent: #58a6ff;
+            --border: #30363d;
+            --green: #3fb950;
+            --purple: #bc8cff;
+            --orange: #d29922;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Noto Sans, Helvetica, Arial, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            line-height: 1.6;
+        }
+
+        header {
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border);
+            padding: 1.5rem 2rem;
+            text-align: center;
+        }
+
+        header h1 {
+            font-size: 1.75rem;
+            font-weight: 600;
+            margin-bottom: 0.25rem;
+        }
+
+        header h1 span { color: var(--accent); }
+
+        header p {
+            color: var(--text-secondary);
+            font-size: 0.95rem;
+        }
+
+        main {
+            max-width: 1200px;
+            margin: 2rem auto;
+            padding: 0 1.5rem;
+        }
+
+        .diagram-container {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 2rem;
+            margin-bottom: 2rem;
+            overflow-x: auto;
+            text-align: center;
+        }
+
+        .diagram-container h2 {
+            font-size: 1.25rem;
+            margin-bottom: 1.5rem;
+            color: var(--accent);
+        }
+
+        .mermaid {
+            display: flex;
+            justify-content: center;
+        }
+
+        .info-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        @media (max-width: 768px) {
+            .info-grid { grid-template-columns: 1fr; }
+        }
+
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 1.5rem;
+        }
+
+        .card h3 {
+            font-size: 1.1rem;
+            margin-bottom: 1rem;
+            color: var(--purple);
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            text-align: left;
+            padding: 0.6rem 0.75rem;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.9rem;
+        }
+
+        th {
+            color: var(--text-secondary);
+            font-weight: 600;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        td code {
+            background: var(--bg-tertiary);
+            padding: 0.15rem 0.4rem;
+            border-radius: 4px;
+            font-size: 0.85rem;
+            color: var(--orange);
+        }
+
+        .notes-list {
+            list-style: none;
+            padding: 0;
+        }
+
+        .notes-list li {
+            padding: 0.6rem 0;
+            border-bottom: 1px solid var(--border);
+            font-size: 0.9rem;
+            display: flex;
+            align-items: flex-start;
+            gap: 0.5rem;
+        }
+
+        .notes-list li:last-child { border-bottom: none; }
+
+        .notes-list li::before {
+            content: "⚠️";
+            flex-shrink: 0;
+        }
+
+        .badge {
+            display: inline-block;
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 0.15rem 0.6rem;
+            font-size: 0.75rem;
+            color: var(--green);
+            margin-right: 0.25rem;
+        }
+
+        footer {
+            text-align: center;
+            padding: 2rem;
+            color: var(--text-secondary);
+            font-size: 0.8rem;
+            border-top: 1px solid var(--border);
+        }
+
+        footer a { color: var(--accent); text-decoration: none; }
+        footer a:hover { text-decoration: underline; }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>🛒 GitHub <span>Marketplace</span> Purchase Flow</h1>
+        <p>End-to-end diagram of the purchase, provisioning, and lifecycle management flow</p>
+    </header>
+
+    <main>
+        <div class="diagram-container">
+            <h2>Purchase Flow Diagram</h2>
+            <div class="mermaid">
+flowchart TD
+    A["🔍 Discovery & Browsing"] --> B["📋 Plan / Product Selection"]
+    B --> C{"🔐 Authenticated?"}
+    C -- No --> D["Sign In / Sign Up"]
+    D --> C
+    C -- Yes --> E{"Org Purchase?"}
+    E -- Yes --> F{"Owner or\nBilling Manager?"}
+    F -- No --> G["❌ Insufficient Permissions"]
+    F -- Yes --> H["💳 Billing & Payment"]
+    E -- No --> H
+    H --> I{"Payment Method\non File?"}
+    I -- No --> J["Add Payment Method"]
+    J --> K["Review Order"]
+    I -- Yes --> K
+    K --> L["✅ Confirm Purchase"]
+    L --> M["GitHub Fires\nmarketplace_purchase Webhook"]
+    M --> N{"App Type?"}
+    N -- "GitHub App" --> O["Install on Selected Repos\n(installation webhook)"]
+    N -- "OAuth App" --> P["OAuth Authorization\n(code → token exchange)"]
+    O --> Q["Redirect to Setup URL"]
+    P --> Q
+    Q --> R["🔧 App Backend Provisioning"]
+    R --> S["Verify Purchase via API\nGET /user/marketplace_purchases"]
+    S --> T["Create Customer Record\n& Feature-Gate"]
+    T --> U["🎉 Purchase Complete"]
+
+    U --> V{"Ongoing Management"}
+    V --> W["Upgrade Plan"]
+    V --> X["Downgrade Plan"]
+    V --> Y["Cancel Subscription"]
+    V --> Z["Trial → Paid Conversion"]
+
+    W --> W1["Immediate Change\n(Prorated)"]
+    W1 --> M
+    X --> X1["Deferred to End\nof Billing Cycle"]
+    X1 --> X2["pending_change\nWebhook"]
+    Y --> Y1["cancelled Webhook"]
+    Y1 --> Y2["App Cleans Up\nCustomer Data"]
+    Z --> Z1["purchased Webhook\n(Trial Expiry)"]
+
+    style A fill:#238636,color:#fff,stroke:#2ea043
+    style L fill:#1f6feb,color:#fff,stroke:#388bfd
+    style U fill:#9e6a03,color:#fff,stroke:#d29922
+    style G fill:#da3633,color:#fff,stroke:#f85149
+    style M fill:#8957e5,color:#fff,stroke:#bc8cff
+            </div>
+        </div>
+
+        <div class="info-grid">
+            <div class="card">
+                <h3>📡 Webhook Actions</h3>
+                <table>
+                    <thead>
+                        <tr><th>Action</th><th>Trigger</th></tr>
+                    </thead>
+                    <tbody>
+                        <tr><td><code>purchased</code></td><td>New purchase or trial-to-paid conversion</td></tr>
+                        <tr><td><code>changed</code></td><td>Plan upgrade or downgrade (immediate)</td></tr>
+                        <tr><td><code>pending_change</code></td><td>Downgrade scheduled for end of billing cycle</td></tr>
+                        <tr><td><code>pending_change_cancelled</code></td><td>Pending downgrade was reversed</td></tr>
+                        <tr><td><code>cancelled</code></td><td>Subscription cancellation</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="card">
+                <h3>⚡ Key Implementation Notes</h3>
+                <ul class="notes-list">
+                    <li><strong>Never trust webhooks alone</strong> — always verify via <code>GET /user/marketplace_purchases</code></li>
+                    <li><strong>Handle all 5 webhook actions</strong> — incomplete handlers cause billing/feature drift</li>
+                    <li><strong>Run periodic reconciliation</strong> — a daily cron catches missed webhooks</li>
+                    <li><strong>GitHub handles billing math</strong> — prorating, trial expiry, and payment collection are automatic</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>📦 Flow Phases</h3>
+            <table>
+                <thead>
+                    <tr><th>#</th><th>Phase</th><th>Description</th></tr>
+                </thead>
+                <tbody>
+                    <tr><td><span class="badge">1</span></td><td>Discovery</td><td>Users browse Marketplace via homepage, search, categories, or in-product recommendations</td></tr>
+                    <tr><td><span class="badge">2</span></td><td>Selection</td><td>Choose a plan (free / flat-rate / per-unit), billing cycle, account scope, and quantity</td></tr>
+                    <tr><td><span class="badge">3</span></td><td>Authentication</td><td>Must be signed in; org purchases require owner or billing manager role</td></tr>
+                    <tr><td><span class="badge">4</span></td><td>Billing</td><td>GitHub is merchant of record; existing payment methods charged immediately</td></tr>
+                    <tr><td><span class="badge">5</span></td><td>Confirmation</td><td>Order completes and <code>marketplace_purchase</code> webhook fires</td></tr>
+                    <tr><td><span class="badge">6</span></td><td>Installation</td><td>GitHub Apps install on repos; OAuth Apps do code → token exchange</td></tr>
+                    <tr><td><span class="badge">7</span></td><td>Provisioning</td><td>App verifies purchase via API, creates customer record, feature-gates access</td></tr>
+                    <tr><td><span class="badge">8</span></td><td>Management</td><td>Upgrades (prorated), downgrades (deferred), cancellations, trial conversions</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </main>
+
+    <footer>
+        Built with <a href="https://mermaid.js.org/" target="_blank">Mermaid.js</a> •
+        <a href="https://github.com/code4clouds/marketplace-purchase" target="_blank">View Source</a> •
+        <a href="https://docs.github.com/en/apps/github-marketplace" target="_blank">GitHub Marketplace Docs</a>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.min.js"></script>
+    <script>
+        mermaid.initialize({
+            startOnLoad: true,
+            theme: 'dark',
+            flowchart: {
+                useMaxWidth: true,
+                htmlLabels: true,
+                curve: 'basis'
+            },
+            securityLevel: 'loose'
+        });
+    </script>
+</body>
+</html>
